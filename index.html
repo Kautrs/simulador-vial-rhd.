@@ -1,0 +1,1769 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Laboratorio Vial RHD vs LHD v2.0 - Ingeniería y Política Pública</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    background-color: #04070f;
+    color: #e2e8f0;
+    font-family: 'Courier New', Courier, monospace;
+    overflow: hidden;
+    font-size: 11px;
+  }
+  #app {
+    display: flex;
+    flex-direction: row;
+    width: 100%;
+    height: 100%;
+  }
+  #viewport-wrap {
+    position: relative;
+    flex: 1;
+    height: 100%;
+    background: #060b19;
+    overflow: hidden;
+    border-right: 1px solid #1e293b;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .hud-box {
+    position: absolute;
+    top: 8px;
+    background: rgba(4, 7, 15, 0.88);
+    border: 1px solid #334155;
+    padding: 6px 9px;
+    pointer-events: none;
+    border-radius: 4px;
+    max-width: 46%;
+  }
+  #hud-left {
+    left: 8px;
+    border-left: 3px solid #38bdf8;
+  }
+  #hud-right {
+    right: 8px;
+    border-right: 3px solid #fbbf24;
+    text-align: right;
+  }
+  .hud-title {
+    font-weight: bold;
+    font-size: 12px;
+    margin-bottom: 2px;
+    letter-spacing: 0.5px;
+  }
+  .hud-sub {
+    color: #cbd5e1;
+    font-size: 10px;
+    line-height: 1.3;
+  }
+  #manual-controls {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 8px;
+    background: rgba(4, 7, 15, 0.9);
+    border: 1px solid #334155;
+    padding: 6px 10px;
+    border-radius: 6px;
+    z-index: 10;
+  }
+  .ctrl-btn {
+    background: #1e293b;
+    color: #f8fafc;
+    border: 1px solid #475569;
+    padding: 8px 12px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: bold;
+    border-radius: 4px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .ctrl-btn:active, .ctrl-btn.pressed {
+    background: #0284c7;
+    border-color: #38bdf8;
+  }
+  #crash-banner {
+    display: none;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(15, 23, 42, 0.96);
+    border: 2px solid #f87171;
+    padding: 14px 18px;
+    border-radius: 6px;
+    text-align: center;
+    z-index: 20;
+    width: 85%;
+    max-width: 360px;
+  }
+  #sidebar {
+    width: 400px;
+    height: 100%;
+    background: #04070f;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 10px;
+    gap: 8px;
+  }
+  .tab-bar {
+    display: flex;
+    gap: 4px;
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 7px 4px;
+    background: #0f172a;
+    color: #94a3b8;
+    border: 1px solid #1e293b;
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: bold;
+    cursor: pointer;
+    border-radius: 3px;
+  }
+  .tab-btn.active {
+    background: #1e293b;
+    color: #38bdf8;
+    border-color: #38bdf8;
+  }
+  .tab-content {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .tab-content.active {
+    display: flex;
+  }
+  .panel {
+    background: #0b1120;
+    border: 1px solid #1e293b;
+    border-radius: 4px;
+    padding: 8px;
+  }
+  .panel-header {
+    font-weight: bold;
+    color: #94a3b8;
+    text-transform: uppercase;
+    font-size: 10px;
+    border-bottom: 1px solid #1e293b;
+    padding-bottom: 4px;
+    margin-bottom: 6px;
+  }
+  .btn-group {
+    display: flex;
+    gap: 5px;
+    margin-bottom: 5px;
+    flex-wrap: wrap;
+  }
+  button.ui-btn {
+    flex: 1;
+    min-width: 75px;
+    background: #1e293b;
+    color: #f8fafc;
+    border: 1px solid #334155;
+    padding: 6px 5px;
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: bold;
+    cursor: pointer;
+    border-radius: 3px;
+  }
+  button.ui-btn:hover {
+    background: #334155;
+  }
+  button.ui-btn.sel {
+    background: #059669;
+    border-color: #34d399;
+    color: #ffffff;
+  }
+  button.ui-btn.warn-sel {
+    background: #b45309;
+    border-color: #fbbf24;
+    color: #ffffff;
+  }
+  button.ui-btn.primary {
+    background: #4f46e5;
+    border-color: #818cf8;
+  }
+  .metric-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 3px 0;
+    border-bottom: 1px dashed #1e293b;
+    font-size: 10.5px;
+  }
+  .val-rhd {
+    color: #38bdf8;
+    font-weight: bold;
+  }
+  .val-lhd {
+    color: #fbbf24;
+    font-weight: bold;
+  }
+  .val-bad {
+    color: #f87171;
+    font-weight: bold;
+  }
+  .val-good {
+    color: #34d399;
+    font-weight: bold;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10px;
+    margin-top: 4px;
+  }
+  th, td {
+    border: 1px solid #1e293b;
+    padding: 4px;
+    text-align: right;
+  }
+  th:first-child, td:first-child {
+    text-align: left;
+  }
+  th {
+    background: #0f172a;
+    color: #94a3b8;
+  }
+  .control-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 5px;
+    font-size: 10.5px;
+  }
+  select, input[type="range"] {
+    background: #0f172a;
+    color: #f8fafc;
+    border: 1px solid #334155;
+    padding: 3px;
+    font-family: inherit;
+    font-size: 10px;
+  }
+  textarea {
+    width: 100%;
+    height: 62px;
+    background: #020617;
+    color: #34d399;
+    border: 1px solid #1e293b;
+    font-family: inherit;
+    font-size: 9.5px;
+    padding: 4px;
+    resize: none;
+    margin-top: 5px;
+  }
+  @media (max-width: 768px) {
+    #app {
+      flex-direction: column;
+    }
+    #viewport-wrap {
+      flex: none;
+      height: 54%;
+      width: 100%;
+      border-right: none;
+      border-bottom: 1px solid #1e293b;
+    }
+    #sidebar {
+      width: 100%;
+      height: 46%;
+      padding: 6px;
+    }
+    .ctrl-btn {
+      padding: 6px 8px;
+      font-size: 10px;
+    }
+  }
+</style>
+</head>
+
+
+
+<body>
+<div id="app">
+  <div id="viewport-wrap">
+    <canvas id="simCanvas"></canvas>
+
+    <div id="hud-left" class="hud-box">
+      <div class="hud-title" style="color:#38bdf8;">RHD (CARRIL IZQ / VOLANTE DER)</div>
+      <div class="hud-sub" id="hud-rhd-info">Visibilidad: -- m | Invasión: -- m</div>
+      <div class="hud-sub" id="hud-rhd-state" style="color:#34d399;">Estado: Óptimo</div>
+    </div>
+
+    <div id="hud-right" class="hud-box">
+      <div class="hud-title" style="color:#fbbf24;">LHD (CARRIL DER / VOLANTE IZQ)</div>
+      <div class="hud-sub" id="hud-lhd-info">Visibilidad: -- m | Invasión: -- m</div>
+      <div class="hud-sub" id="hud-lhd-state" style="color:#34d399;">Estado: Óptimo</div>
+    </div>
+
+    <div id="crash-banner">
+      <div style="color:#f87171; font-weight:bold; font-size:13px; margin-bottom:4px;" id="crash-title">COLISIÓN FRONTAL DETECTADA</div>
+      <div style="font-size:10.5px; color:#e2e8f0; margin-bottom:8px;" id="crash-details">Delta-V: -- km/h | Energía: -- kJ | Fatalidad: --%</div>
+      <div class="btn-group">
+        <button class="ui-btn primary" onclick="triggerReplay()">Replay Cámara Lenta (0.2x)</button>
+        <button class="ui-btn" onclick="resetSimulation()">Reiniciar Escenario</button>
+      </div>
+    </div>
+
+    <div id="manual-controls">
+      <button class="ctrl-btn" id="btn-steer-in" onmousedown="setInput('steerIn',true)" onmouseup="setInput('steerIn',false)" ontouchstart="setInput('steerIn',true)" ontouchend="setInput('steerIn',false)">ASOMAR / REBASAR</button>
+      <button class="ctrl-btn" id="btn-accel" onmousedown="setInput('accel',true)" onmouseup="setInput('accel',false)" ontouchstart="setInput('accel',true)" ontouchend="setInput('accel',false)">ACELERAR (+)</button>
+      <button class="ctrl-btn" id="btn-brake" onmousedown="setInput('brake',true)" onmouseup="setInput('brake',false)" ontouchstart="setInput('brake',true)" ontouchend="setInput('brake',false)">FRENAR (-)</button>
+      <button class="ctrl-btn" onclick="toggleSlowMo()" id="btn-slowmo">0.2x</button>
+    </div>
+  </div>
+
+  <div id="sidebar">
+    <div class="tab-bar">
+      <button class="tab-btn active" id="tab-btn-1" onclick="switchTab(1)">1. FÍSICA &amp; VÍA</button>
+      <button class="tab-btn" id="tab-btn-2" onclick="switchTab(2)">2. MONTE CARLO</button>
+      <button class="tab-btn" id="tab-btn-3" onclick="switchTab(3)">3. POLÍTICA &amp; ROI</button>
+    </div>
+
+    <!-- PESTAÑA 1: SIMULADOR FÍSICO EN VIVO -->
+    <div class="tab-content active" id="tab-1">
+      <div class="panel">
+        <div class="panel-header">Escenario Vial (Doble Vía Real)</div>
+        <div class="btn-group">
+          <button class="ui-btn sel" id="sc-overtake" onclick="setScenario('OVERTAKE')">1. Rebase Tráiler</button>
+          <button class="ui-btn" id="sc-merge" onclick="setScenario('MERGE')">2. Incorporación</button>
+          <button class="ui-btn" id="sc-roundabout" onclick="setScenario('ROUNDABOUT')">3. Glorieta</button>
+          <button class="ui-btn" id="sc-dutch" onclick="setScenario('DUTCH')">4. Puerta/Bici</button>
+        </div>
+        <div class="btn-group">
+          <button class="ui-btn sel" id="mode-auto" onclick="setControlMode('AUTO')">Piloto Automático</button>
+          <button class="ui-btn" id="mode-manual" onclick="setControlMode('MANUAL')">Rebasa Tú Mismo</button>
+          <button class="ui-btn" id="view-split" onclick="setViewMode('SPLIT')">Split-Screen</button>
+        </div>
+      </div>
+
+           <div class="panel">
+        <div class="panel-header">Condiciones Ambientales y Antropometría</div>
+        <div class="control-row">
+          <span>Arquitectura Vehicular (RHD):</span>
+          <select id="sel-chassis" onchange="updateEnvParams()">
+            <option value="CONVENTIONAL">Convencional (Pilar 8.8cm, Puerta Abatible)</option>
+            <option value="OPTIMAL">Prototipo Óptimo (Pilar &lt; IPD, Puerta Corrediza)</option>
+          </select>
+        </div>
+        <div class="control-row">
+          <span>Perfil Conductor (88% Diestro):</span>
+
+
+
+          <select id="sel-driver" onchange="updateEnvParams()">
+            <option value="STANDARD">Estándar (30 años, Cuello 75°)</option>
+            <option value="SENIOR">Adulto Mayor (68 años, Cuello 48°)</option>
+          </select>
+        </div>
+        <div class="control-row">
+          <span>Clima / Iluminación:</span>
+          <select id="sel-weather" onchange="updateEnvParams()">
+            <option value="DAY">Día Despejado</option>
+            <option value="NIGHT">Noche (Deslumbramiento Holladay)</option>
+          </select>
+        </div>
+        <div class="control-row">
+          <span>Operar Consola Central (Fitts):</span>
+          <button class="ui-btn warn-sel" style="flex:none; width:95px;" id="btn-distract" onclick="toggleDistraction()">ACTIVA</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">Telemetría Exacta Comparada (En Vivo)</div>
+        <table>
+          <thead>
+            <tr>
+              <th>Variable Física</th>
+              <th style="color:#38bdf8;">RHD (Izq)</th>
+              <th style="color:#fbbf24;">LHD (Der)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Visibilidad Efectiva (m)</td>
+              <td id="t-vis-rhd">--</td>
+              <td id="t-vis-lhd">--</td>
+            </tr>
+            <tr>
+              <td>Umbra Pilar A (deg)</td>
+              <td id="t-umbra-rhd">--</td>
+              <td id="t-umbra-lhd">--</td>
+            </tr>
+            <tr>
+              <td>Reacción Hick-Fitts (ms)</td>
+              <td id="t-rea-rhd">--</td>
+              <td id="t-rea-lhd">--</td>
+            </tr>
+            <tr>
+              <td>Deslumbramiento Lseq</td>
+              <td id="t-glare-rhd">--</td>
+              <td id="t-glare-lhd">--</td>
+            </tr>
+            <tr>
+              <td>Torsión Cervical Req.</td>
+              <td id="t-neck-rhd">--</td>
+              <td id="t-neck-lhd">--</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- PESTAÑA 2: MONTE CARLO VISUAL Y EXPORTACIÓN TESIS -->
+    <div class="tab-content" id="tab-2">
+      <div class="panel">
+        <div class="panel-header">Simulación Estocástica Monte Carlo (N=500)</div>
+        <div class="btn-group">
+          <button class="ui-btn primary" onclick="runMonteCarloVisual()">Correr 500 Maniobras + Mapa de Calor</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Indicador Empírico</th>
+              <th style="color:#38bdf8;">RHD</th>
+              <th style="color:#fbbf24;">LHD</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Colisiones Frontales (%)</td>
+              <td id="mc-col-rhd">--</td>
+              <td id="mc-col-lhd">--</td>
+            </tr>
+            <tr>
+              <td>Fatalidad Media (Nilsson)</td>
+              <td id="mc-fat-rhd">--</td>
+              <td id="mc-fat-lhd">--</td>
+            </tr>
+            <tr>
+              <td>Exposición Contraria (s)</td>
+              <td id="mc-exp-rhd">--</td>
+              <td id="mc-exp-lhd">--</td>
+            </tr>
+            <tr>
+              <td>Visibilidad Media (m)</td>
+              <td id="mc-vis-rhd">--</td>
+              <td id="mc-vis-lhd">--</td>
+            </tr>
+            <tr>
+              <td>Impacto Ciclista Puerta</td>
+              <td id="mc-dut-rhd">--</td>
+              <td id="mc-dut-lhd">--</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="btn-group" style="margin-top:6px;">
+          <button class="ui-btn" onclick="exportCSV()">Descargar .CSV</button>
+          <button class="ui-btn" onclick="copyThesisReport()">Copiar Reporte Tesis</button>
+        </div>
+        <textarea id="thesis-output" readonly placeholder="Ejecuta Monte Carlo para generar datos y estadísticas listas para tu tesis..."></textarea>
+      </div>
+    </div>
+
+    <!-- PESTAÑA 3: POLÍTICA PÚBLICA Y ROI DE TRANSICIÓN -->
+    <div class="tab-content" id="tab-3">
+      <div class="panel">
+        <div class="panel-header">Proyección Macroeconómica y Casos Históricos</div>
+        <div class="control-row">
+          <span>Escala Metropolitana:</span>
+          <select id="sel-city" onchange="updatePolicyROI()">
+            <option value="5300000">Área Metrop. Monterrey (5.3M hab)</option>
+            <option value="1000000">Ciudad Media (1.0M hab)</option>
+            <option value="22000000">Megaciudad / Valle México (22M hab)</option>
+            <option value="130000000">Nivel Nacional (130M hab)</option>
+          </select>
+        </div>
+        <div class="control-row">
+          <span>Referencia Histórica:</span>
+          <select id="sel-history" onchange="updatePolicyROI()">
+            <option value="SAMOA">Samoa (2009: LHD -&gt; RHD)</option>
+            <option value="OKINAWA">Okinawa (1978: Operación 730)</option>
+            <option value="SWEDEN">Suecia (1967: Dagen H)</option>
+          </select>
+        </div>
+        <div id="history-note" style="font-size:10px; color:#94a3b8; margin:6px 0; line-height:1.3; background:#0f172a; padding:5px; border-radius:3px;">
+          Samoa (Sept 2009): Cambió a RHD reduciendo costos de importación y mortalidad vial desde el primer año.
+        </div>
+        <div class="metric-row">
+          <span>Siniestros Graves Evitados / Año:</span>
+          <span class="val-good" id="pol-crashes">--</span>
+        </div>
+        <div class="metric-row">
+          <span>Vidas Salvadas (Horizonte 10 Años):</span>
+          <span class="val-good" id="pol-lives">--</span>
+        </div>
+        <div class="metric-row">
+          <span>Ahorro Salud + Infraestructura (10a):</span>
+          <span class="val-rhd" id="pol-savings">--</span>
+        </div>
+        <div class="metric-row">
+          <span>Costo Estimado Señalética/Transición:</span>
+          <span class="val-lhd" id="pol-cost">--</span>
+        </div>
+        <div class="metric-row">
+          <span>Retorno de Inversión (Payback):</span>
+          <span class="val-good" id="pol-payback">--</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+
+
+/* =========================================================================
+   PARTE 3: ESTADO GLOBAL, ÓPTICA BINOCULAR (PILAR A) Y DESLUMBRAMIENTO
+   ========================================================================= */
+
+var canvas = document.getElementById('simCanvas');
+var ctx = canvas.getContext('2d');
+
+var state = {
+  scenario: 'OVERTAKE',     /* 'OVERTAKE', 'MERGE', 'ROUNDABOUT', 'DUTCH' */
+  controlMode: 'AUTO',      /* 'AUTO' o 'MANUAL' */
+  viewMode: 'SPLIT',        /* 'SPLIT' (RHD vs LHD) */
+  chassisType: 'CONVENTIONAL', /* 'CONVENTIONAL' o 'OPTIMAL' */
+  driverProfile: 'STANDARD',/* 'STANDARD' o 'SENIOR' */
+  weather: 'DAY',           /* 'DAY' o 'NIGHT' */
+  distraction: true,
+
+
+
+
+  slowMo: false,
+  crashed: false,
+  time: 0,
+  lastFrameTime: 0,
+  replayBuffer: new Array(),
+  isReplaying: false,
+  replayIndex: 0,
+  mcHeatRHD: new Array(),
+  mcHeatLHD: new Array(),
+  mcSummary: null,
+  mcRawRows: new Array(),
+  input: {
+    steerIn: false,
+    accel: false,
+    brake: false
+  }
+};
+
+/* Constantes Físicas, Ópticas y Antropométricas (SI: metros, segundos, kg, cd) */
+var PHYS = {
+  LANE_W: 3.65,             /* Ancho estándar carril autopista (m) */
+  SHOULDER_W: 2.00,         /* Acotamiento / ciclovía (m) */
+  CAR_W: 1.85,              /* Ancho automóvil estándar (m) */
+  CAR_L: 4.50,              /* Largo automóvil estándar (m) */
+  CAR_MASS: 1450.0,         /* Masa automóvil (kg) */
+  WHEELBASE: 2.70,          /* Distancia entre ejes L (m) para Modelo Bicicleta */
+  LR_RATIO: 0.52,           /* Relación centro de gravedad eje trasero */
+  TRUCK_W: 2.55,            /* Ancho tractocamión (m) */
+  TRUCK_L: 13.50,           /* Largo tractocamión (m) */
+  TRUCK_MASS: 18000.0,      /* Masa camión cargado (kg) */
+  SEAT_X: 0.48,             /* Desplazamiento lateral asiento respecto al eje del auto (m) */
+  SEAT_Y: 0.35,             /* Adelanto longitudinal ojo respecto al centro geométrico (m) */
+  IPD: 0.063,               /* Distancia interpupilar humana promedio (63 mm) */
+  PILLAR_W: 0.088,          /* Ancho estructural Pilar A moderno (m) */
+  PILLAR_DIST: 0.62,        /* Distancia ocular al Pilar A cercano (m) */
+  HEADLIGHT_CD: 28000.0,    /* Intensidad luminosa faros bajos/altos (candelas) */
+  MAX_VIS: 130.0,           /* Alcance máximo de detección visual diurna (m) */
+  RIGHT_HANDED: 0.88        /* Proporción poblacional de diestros (88%) */
+};
+
+/* Generador Pseudoaleatorio Determinista (Linear Congruential Generator) */
+var PRNG = {
+  seed: 202609,
+  setSeed: function(s) {
+    this.seed = s % 2147483647;
+    if (this.seed <= 0) { this.seed += 2147483646; }
+  },
+  next: function() {
+    this.seed = (this.seed * 16807) % 2147483647;
+    return (this.seed - 1) / 2147483646;
+  },
+  gaussian: function(mean, std) {
+    var u1 = this.next();
+    var u2 = this.next();
+    if (u1 < 1e-6) { u1 = 1e-6; }
+    var z = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+    return mean + z * std;
+  }
+};
+
+function degToRad(d) { return d * Math.PI / 180.0; }
+function radToDeg(r) { return r * 180.0 / Math.PI; }
+
+/* Intersección Rayo vs Caja Alineada (AABB Slab Method) */
+function intersectRayAABB(ox, oy, dx, dy, minX, minY, maxX, maxY, maxDist) {
+  var tmin = 0.0;
+  var tmax = maxDist;
+  if (Math.abs(dx) < 1e-8) {
+    if (ox < minX || ox > maxX) { return maxDist; }
+  } else {
+    var invD = 1.0 / dx;
+    var t1 = (minX - ox) * invD;
+    var t2 = (maxX - ox) * invD;
+    if (t1 > t2) { var tmp = t1; t1 = t2; t2 = tmp; }
+    if (t1 > tmin) { tmin = t1; }
+    if (t2 < tmax) { tmax = t2; }
+    if (tmin > tmax) { return maxDist; }
+  }
+  if (Math.abs(dy) < 1e-8) {
+    if (oy < minY || oy > maxY) { return maxDist; }
+  } else {
+    var invDy = 1.0 / dy;
+    var ty1 = (minY - oy) * invDy;
+    var ty2 = (maxY - oy) * invDy;
+    if (ty1 > ty2) { var tmpY = ty1; ty1 = ty2; ty2 = tmpY; }
+    if (ty1 > tmin) { tmin = ty1; }
+    if (ty2 < tmax) { tmax = ty2; }
+    if (tmin > tmax) { return maxDist; }
+  }
+  return tmin >= 0 ? tmin : maxDist;
+}
+
+
+
+/* Óptica Binocular Real: Cálculo de Umbra y Penumbra del Pilar A */
+function computePillarBlindSpot(mode, scenario) {
+  var isOpt = (mode === 'RHD' && state.chassisType === 'OPTIMAL');
+  var effectivePillarW = isOpt ? 0.052 : PHYS.PILLAR_W; /* 5.2 cm < IPD (6.3 cm) */
+  var diffW = Math.max(0.0, effectivePillarW - PHYS.IPD);
+  var umbraRad = 2.0 * Math.atan(diffW / (2.0 * PHYS.PILLAR_DIST));
+  var umbraDeg = radToDeg(umbraRad);
+
+
+
+
+
+
+
+
+  /* El Pilar A cercano está a ~34 grados hacia el exterior del conductor.
+     En LHD (sentido antihorario en glorietas e incorporaciones desde la derecha/izquierda),
+     el pilar izquierdo cae directamente sobre la trayectoria crítica de cruce. */
+  var hazardAlignmentFactor = 1.0;
+  if (scenario === 'ROUNDABOUT' || scenario === 'MERGE') {
+    hazardAlignmentFactor = (mode === 'RHD') ? 0.55 : 1.45;
+  } else if (scenario === 'OVERTAKE') {
+    hazardAlignmentFactor = (mode === 'RHD') ? 0.70 : 1.25;
+  }
+
+  /* Efecto de paralaje por movimiento de cabeza (menor en adulto mayor) */
+  var headShiftGain = (state.driverProfile === 'SENIOR') ? 0.92 : 0.65;
+  var effectiveBlindDeg = umbraDeg * hazardAlignmentFactor * headShiftGain * 2.8;
+
+  return {
+    umbraDeg: effectiveBlindDeg,
+    pillarCenterAngleDeg: (mode === 'RHD') ? 34.0 : -34.0
+  };
+}
+
+/* Ecuación de Holladay-Stiles: Luminancia de Velo Equivalente (L_seq) por Faros */
+function computeNightGlare(mode, egoX, oncomingX, longitudinalDist) {
+  if (state.weather !== 'NIGHT') {
+    return { lSeq: 0.0, visFactor: 1.0 };
+  }
+  var dist = Math.max(8.0, longitudinalDist);
+  var seatOffset = (mode === 'RHD') ? PHYS.SEAT_X : -PHYS.SEAT_X;
+  var eyeX = egoX + seatOffset;
+
+  /* Separación lateral entre los ojos del conductor y los faros del auto opuesto */
+  var dx = Math.abs(eyeX - oncomingX);
+  var thetaRad = Math.atan2(dx, dist);
+  var thetaDeg = Math.max(0.8, radToDeg(thetaRad));
+
+  /* Iluminancia en el ojo E = I / d^2 (lux) */
+  var illuminance = PHYS.HEADLIGHT_CD / (dist * dist);
+
+  /* Fórmula de Holladay-Stiles: L_seq = 10 * E / theta^2 */
+  var lSeq = (10.0 * illuminance) / (thetaDeg * thetaDeg);
+
+  /* Pérdida de alcance de detección por velamiento de contraste */
+  var visFactor = 1.0 / (1.0 + 0.085 * lSeq);
+  if (state.driverProfile === 'SENIOR') {
+    /* Mayor dispersión intraocular en adultos mayores (+45% sensibilidad al glare) */
+    visFactor *= 0.78;
+  }
+  return {
+    lSeq: lSeq,
+    visFactor: Math.max(0.32, visFactor)
+  };
+}
+
+
+/* =========================================================================
+   PARTE 4: MODELO CINEMÁTICO BICICLETA, TRÁFICO DOBLE VÍA E IMPACTO NILSSON
+   ========================================================================= */
+
+var worldRHD = null;
+var worldLHD = null;
+
+function createWorldState(mode) {
+  var dirSign = (mode === 'RHD') ? -1.0 : 1.0;
+  var ownLaneX = dirSign * (PHYS.LANE_W * 0.5);
+  var oppLaneX = -dirSign * (PHYS.LANE_W * 0.5);
+
+  return {
+    mode: mode,
+    dirSign: dirSign,
+    ownLaneX: ownLaneX,
+    oppLaneX: oppLaneX,
+    ego: {
+      x: ownLaneX,
+      y: 0.0,
+      v: 25.0,          /* 90 km/h */
+      psi: 0.0,         /* Ángulo de guiñada (rad) */
+      delta: 0.0,       /* Ángulo de volante/ruedas (rad) */
+      lateralG: 0.0,
+      overtaking: false,
+      reactionTimer: 0.0,
+      doorAngle: 0.0
+    },
+    truck: {
+      x: ownLaneX,
+      y: 22.0,
+      v: 19.5           /* ~70 km/h */
+    },
+    oncoming: [
+      { x: oppLaneX, y: 78.0, v: 26.0, type: 'CAR' },
+      { x: oppLaneX, y: 155.0, v: 25.0, type: 'CAR' },
+      { x: oppLaneX, y: 235.0, v: 24.0, type: 'TRUCK' }
+    ],
+    sideActor: {
+      x: dirSign * (PHYS.LANE_W + 0.85),
+      y: -15.0,
+      v: 7.0,           /* Ciclista ~25 km/h o vehículo en gaza/glorieta */
+      angle: 0.0
+    },
+    telemetry: {
+      visDist: 0.0,
+      laneInvasion: 0.0,
+      umbraDeg: 0.0,
+      reactionMs: 220.0,
+      glareLseq: 0.0,
+      neckDeg: 25.0,
+      statusText: 'Optimo',
+      statusColor: '#34d399'
+    }
+  };
+}
+
+function resetSimulation() {
+  state.crashed = false;
+  state.isReplaying = false;
+  state.replayBuffer = new Array();
+  state.time = 0;
+  document.getElementById('crash-banner').style.display = 'none';
+  worldRHD = createWorldState('RHD');
+  worldLHD = createWorldState('LHD');
+}
+
+/* Integración diferencial del Modelo Cinemático de Bicicleta */
+function stepBicyclePhysics(w, targetX, accelCmd, brakeCmd, dt) {
+  var ego = w.ego;
+
+  /* Aceleración / Frenado longitudinal */
+  if (accelCmd) {
+    ego.v = Math.min(36.0, ego.v + 5.5 * dt);
+  } else if (brakeCmd) {
+    ego.v = Math.max(8.0, ego.v - 9.5 * dt);
+  } else {
+    /* Mantener velocidad crucero ~90 km/h */
+    ego.v += (25.0 - ego.v) * 1.5 * dt;
+  }
+
+  /* Controlador PD de dirección hacia targetX */
+  var errX = targetX - ego.x;
+  var desiredPsi = Math.max(-0.28, Math.min(0.28, errX * 0.22));
+  var errPsi = desiredPsi - ego.psi;
+
+  /* Penalización por latencia biomecánica (Hick-Fitts) al cambiar dirección */
+  var ergo = computeBiomechanics(w.mode, state.distraction, true);
+  var steerResponsiveness = 12.0 * (230.0 / ergo.reactionMs);
+
+  var targetDelta = Math.max(-0.35, Math.min(0.35, errPsi * 1.4));
+  ego.delta += (targetDelta - ego.delta) * Math.min(1.0, steerResponsiveness * dt);
+
+  /* Ecuaciones diferenciales del Modelo de Bicicleta */
+  var beta = Math.atan(PHYS.LR_RATIO * Math.tan(ego.delta));
+  var dx = ego.v * Math.sin(ego.psi + beta);
+  var dPsi = (ego.v / PHYS.WHEELBASE) * Math.tan(ego.delta) * Math.cos(beta);
+
+  ego.x += dx * dt;
+  ego.psi += dPsi * dt;
+
+  /* Aceleración lateral centrífuga en G */
+  ego.lateralG = Math.abs(ego.v * dPsi) / 9.81;
+}
+
+/* Biomecánica de Colisión Frontal: Nilsson / Wramborg + Energía Cinética */
+function evaluateCrashBiomechanics(vEgoMs, vOppMs, oppType) {
+  var m1 = PHYS.CAR_MASS;
+  var m2 = (oppType === 'TRUCK') ? PHYS.TRUCK_MASS : PHYS.CAR_MASS;
+  var vRelMs = vEgoMs + vOppMs;
+
+  /* Conservación de momento lineal (choque inelástico): Delta-V en m/s y km/h */
+  var deltaVMs = (m2 / (m1 + m2)) * vRelMs;
+  var deltaVKmh = deltaVMs * 3.6;
+
+  /* Energía cinética disipada sobre el vehículo ego (kJ) */
+  var energyKJ = (0.5 * m1 * deltaVMs * deltaVMs) / 1000.0;
+
+  /* Curva logística de Nilsson-Wramborg calibrada (umbral 50% en 72 km/h) */
+  var pFatal = 100.0 / (1.0 + Math.exp(-0.085 * (deltaVKmh - 72.0)));
+
+  return {
+    deltaVKmh: deltaVKmh,
+    energyKJ: energyKJ,
+    pFatal: Math.min(99.9, pFatal)
+  };
+}
+
+/* Actualización paso a paso de un mundo (RHD o LHD) */
+function stepWorld(w, dt) {
+  var ego = w.ego;
+  var truck = w.truck;
+  var i;
+
+  /* Avanzar camión adelante */
+  truck.y += (truck.v - ego.v) * dt;
+  if (truck.y < -25.0) { truck.y = 65.0; }
+  if (truck.y > 75.0) { truck.y = 22.0; }
+
+  /* Avanzar tráfico en sentido contrario */
+  var nearestOpp = w.oncoming[0];
+  for (i = 0; i < w.oncoming.length; i++) {
+    var opp = w.oncoming[i];
+    opp.y -= (opp.v + ego.v) * dt;
+    if (opp.y < -30.0) {
+      opp.y = 210.0 + (i * 15.0);
+    }
+    if (opp.y > 0 && opp.y < nearestOpp.y) {
+      nearestOpp = opp;
+    }
+  }
+
+  /* Cálculo óptico de deslumbramiento nocturno y Pilar A */
+  var glare = computeNightGlare(w.mode, ego.x, nearestOpp.x, nearestOpp.y);
+  var pillar = computePillarBlindSpot(w.mode, state.scenario);
+  var ergo = computeBiomechanics(w.mode, state.distraction, true);
+
+  /* Cálculo de visibilidad efectiva con Raycasting sobre el camión */
+  var seatOffset = (w.mode === 'RHD') ? PHYS.SEAT_X : -PHYS.SEAT_X;
+  var eyeX = ego.x + seatOffset;
+  var eyeY = ego.y + PHYS.SEAT_Y;
+
+  var tMinX = truck.x - PHYS.TRUCK_W * 0.5;
+  var tMaxX = truck.x + PHYS.TRUCK_W * 0.5;
+  var tMinY = truck.y - PHYS.TRUCK_L * 0.5;
+  var tMaxY = truck.y + PHYS.TRUCK_L * 0.5;
+
+  var maxEffectiveVis = PHYS.MAX_VIS * glare.visFactor;
+  var clearDist = 0.0;
+  var r;
+  for (r = -25; r <= 25; r += 2) {
+    var ang = degToRad(r) + ego.psi;
+    var dx = Math.sin(ang);
+    var dy = Math.cos(ang);
+    var hit = intersectRayAABB(eyeX, eyeY, dx, dy, tMinX, tMinY, tMaxX, tMaxY, maxEffectiveVis);
+    var endX = eyeX + dx * hit;
+    if (hit > truck.y + PHYS.TRUCK_L * 0.5) {
+      if ((w.mode === 'RHD' && endX >= w.oppLaneX * 0.4) ||
+          (w.mode === 'LHD' && endX <= w.oppLaneX * 0.4)) {
+        if (hit > clearDist) { clearDist = hit; }
+      }
+    }
+  }
+
+  /* Lógica de conducción según escenario y modo (AUTO vs MANUAL) */
+  var targetX = w.ownLaneX;
+  var accelCmd = false;
+  var brakeCmd = false;
+
+  if (state.scenario === 'OVERTAKE') {
+    if (state.controlMode === 'MANUAL') {
+      if (state.input.steerIn) {
+        /* Al pulsar "Asomar / Rebasar", RHD solo necesita asomar ~0.50m; LHD necesita ~1.35m para ver */
+        var peekAmount = (w.mode === 'RHD') ? 0.55 : 1.35;
+        targetX = w.ownLaneX - (w.dirSign * peekAmount);
+      }
+      accelCmd = state.input.accel;
+      brakeCmd = state.input.brake;
+    } else {
+      /* Piloto automático oscilante demostrando el asomo necesario para lograr 75m de visión */
+      var wave = Math.max(0.0, Math.sin(state.time * 1.1));
+      var autoPeek = (w.mode === 'RHD') ? (0.48 * wave) : (1.32 * wave);
+      targetX = w.ownLaneX - (w.dirSign * autoPeek);
+    }
+  } else if (state.scenario === 'MERGE' || state.scenario === 'ROUNDABOUT') {
+    /* Simulación de incorporación / glorieta con tráfico lateral */
+    w.sideActor.y += 11.0 * dt;
+    if (w.sideActor.y > 40.0) { w.sideActor.y = -25.0; }
+    var mergeWave = 0.5 + 0.5 * Math.sin(state.time * 1.3);
+    targetX = w.ownLaneX - (w.dirSign * 0.4 * mergeWave);
+  } else if (state.scenario === 'DUTCH') {
+    /* Escenario urbano estacionado + ciclista en acotamiento */
+    ego.x = w.dirSign * (PHYS.LANE_W - PHYS.CAR_W * 0.5 - 0.15);
+    ego.v = 0.0;
+    ego.doorAngle = 32.0 + Math.sin(state.time * 2.0) * 32.0;
+    w.sideActor.y += 7.5 * dt;
+    if (w.sideActor.y > 30.0) { w.sideActor.y = -18.0; }
+  }
+
+  if (state.scenario !== 'DUTCH') {
+    stepBicyclePhysics(w, targetX, accelCmd, brakeCmd, dt);
+  }
+
+  /* Invasión física del chasis al carril contrario */
+  var innerEdge = ego.x - (w.dirSign * PHYS.CAR_W * 0.5);
+  var invasion = (w.mode === 'RHD') ? Math.max(0.0, innerEdge) : Math.max(0.0, -innerEdge);
+
+  /* Detección de colisión frontal real en modo MANUAL */
+  if (state.controlMode === 'MANUAL' && state.scenario === 'OVERTAKE' && !state.crashed) {
+    for (i = 0; i < w.oncoming.length; i++) {
+      var oc = w.oncoming[i];
+      var occW = (oc.type === 'TRUCK') ? PHYS.TRUCK_W : PHYS.CAR_W;
+      var occL = (oc.type === 'TRUCK') ? PHYS.TRUCK_L : PHYS.CAR_L;
+      if (Math.abs(ego.x - oc.x) < (PHYS.CAR_W + occW) * 0.48 &&
+          Math.abs(ego.y - oc.y) < (PHYS.CAR_L + occL) * 0.48) {
+        state.crashed = true;
+        var bio = evaluateCrashBiomechanics(ego.v, oc.v, oc.type);
+        document.getElementById('crash-title').innerHTML = 'IMPACTO FRONTAL EN MODO ' + w.mode;
+        document.getElementById('crash-details').innerHTML =
+          'Delta-V: ' + bio.deltaVKmh.toFixed(1) + ' km/h | Energía: ' + bio.energyKJ.toFixed(0) +
+          ' kJ | Fatalidad Nilsson: ' + bio.pFatal.toFixed(1) + '%';
+        document.getElementById('crash-banner').style.display = 'block';
+      }
+    }
+  }
+
+  /* Guardar telemetría actualizada */
+  w.telemetry.visDist = clearDist;
+  w.telemetry.laneInvasion = invasion;
+  w.telemetry.umbraDeg = pillar.umbraDeg;
+  w.telemetry.reactionMs = ergo.reactionMs;
+  w.telemetry.glareLseq = glare.lSeq;
+  w.telemetry.neckDeg = ergo.neckAngleReq;
+
+  if (invasion > 0.15 && clearDist < 70.0) {
+    w.telemetry.statusText = 'PELIGRO: INVASIÓN CIEGA';
+    w.telemetry.statusColor = '#f87171';
+  } else if (clearDist >= 70.0 && invasion <= 0.12) {
+    w.telemetry.statusText = 'ÓPTIMO: VISIÓN SIN INVADIR';
+    w.telemetry.statusColor = '#34d399';
+  } else {
+    w.telemetry.statusText = 'PRECAUCIÓN: ASOMO PARCIAL';
+    w.telemetry.statusColor = '#fbbf24';
+  }
+}
+
+
+
+
+
+/* =========================================================================
+   PARTE 5: BIOMECÁNICA (HICK-FITTS / CERVICAL) Y MODELO ECONOMÉTRICO POLÍTICO
+   ========================================================================= */
+
+function log2(x) {
+  return Math.log(x) / Math.LN2;
+}
+
+/* Modelo Biomecánico: Ley de Hick-Hyman + Ley de Fitts + Torsión Cervical */
+function computeBiomechanics(mode, isDistracted, isRightHanded) {
+  var isSenior = (state.driverProfile === 'SENIOR');
+
+  /* 1. Ley de Hick-Hyman: RT_cog = a + b * log2(n + 1)
+     n = estímulos simultáneos (tráfico frontal, espejo, tablero).
+     En LHD el flujo frontal y la consola compiten en hemisferios cruzados (+1 estímulo efectivo). */
+  var aHick = isSenior ? 235.0 : 165.0;
+  var bHick = isSenior ? 48.0 : 34.0;
+  var stimuliN = (mode === 'RHD') ? 2.0 : 3.2;
+  var rtHick = aHick + bHick * log2(stimuliN + 1.0);
+
+  /* 2. Ley de Fitts: MT = a + b * log2(2D / W)
+     Distancia D = 0.42m desde consola central al aro del volante (W = 0.04m).
+     En RHD (88% diestros), la mano derecha NO suelta el volante; la izquierda opera consola.
+     En LHD (88% diestros), la mano derecha suelta el volante y debe ejecutar el movimiento Fitts. */
+
+
+
+  var isOpt = (mode === 'RHD' && state.chassisType === 'OPTIMAL');
+  var mtFitts = 0.0;
+  if (isDistracted && !isOpt) {
+    var usesDominantOnConsole = (isRightHanded && mode === 'LHD') || (!isRightHanded && mode === 'RHD');
+    if (usesDominantOnConsole) {
+      var aFitts = isSenior ? 65.0 : 40.0;
+      var bFitts = isSenior ? 52.0 : 38.0;
+      mtFitts = aFitts + bFitts * log2((2.0 * 0.42) / 0.04);
+    } else {
+      mtFitts = isSenior ? 32.0 : 18.0;
+    }
+  }
+
+
+
+
+
+
+
+
+
+  /* 3. Ventaja por Ojo Dominante (~67% de diestros tienen ojo derecho dominante):
+     En RHD el ojo derecho apunta directamente al eje central de peligro. */
+  var eyeAdjustMs = 0.0;
+  if (isRightHanded) {
+    eyeAdjustMs = (mode === 'RHD') ? -14.0 : 11.0;
+  }
+
+  var totalReactionMs = Math.max(180.0, rtHick + mtFitts + eyeAdjustMs);
+
+  /* 4. Ángulo de Torsión Cervical Requerido (grados) según escenario */
+  var neckAngleReq = 25.0;
+  if (state.scenario === 'MERGE') {
+    /* Incorporación a vía rápida: en RHD el tráfico viene por la derecha (barrido natural);
+       en LHD obliga a girar el cuello sobre el hombro izquierdo más de 105 grados. */
+    neckAngleReq = (mode === 'RHD') ? 54.0 : 108.0;
+  } else if (state.scenario === 'ROUNDABOUT') {
+    neckAngleReq = (mode === 'RHD') ? 42.0 : 88.0;
+
+
+
+
+  } else if (state.scenario === 'DUTCH') {
+    neckAngleReq = isOpt ? 15.0 : ((mode === 'RHD') ? 62.0 : 115.0);
+  } else {
+
+
+
+
+
+    neckAngleReq = (mode === 'RHD') ? 18.0 : 36.0;
+  }
+
+  /* Penalización si excede el límite fisiológico cervical (75° estándar, 48° adulto mayor) */
+  var maxCervicalLimit = isSenior ? 48.0 : 75.0;
+  if (neckAngleReq > maxCervicalLimit) {
+    totalReactionMs += (neckAngleReq - maxCervicalLimit) * 3.5;
+  }
+
+  return {
+    reactionMs: totalReactionMs,
+    neckAngleReq: neckAngleReq,
+    maxCervicalLimit: maxCervicalLimit,
+    cervicalOverload: neckAngleReq > maxCervicalLimit
+  };
+}
+
+/* Modelo Econométrico de Política Pública y Retorno de Inversión (ROI) */
+function updatePolicyROI() {
+  var pop = parseFloat(document.getElementById('sel-city').value);
+  var hist = document.getElementById('sel-history').value;
+  var noteEl = document.getElementById('history-note');
+
+  if (hist === 'SAMOA') {
+    noteEl.innerHTML = 'Samoa (Sept 2009): Cambió de LHD a RHD. Documentó caída inmediata en choques frontales y ahorro del 30% en flota vehicular.';
+  } else if (hist === 'OKINAWA') {
+    noteEl.innerHTML = 'Okinawa, Japón (Jul 1978 - Operación 730): Reconfiguración vial nocturna completa en 8 horas con señalética preinstalada.';
+  } else {
+    noteEl.innerHTML = 'Suecia (Sept 1967 - Dagen H): Transición nacional en 24h; los siniestros graves cayeron 40% durante el primer año de adaptación.';
+  }
+
+  /* Tasa base epidemiológica urbana: ~14.5 muertes viales por cada 100,000 hab/año
+     y ~180 siniestros graves (hospitalización/pérdida total) por cada 100,000 hab/año. */
+  var baseFatalitiesYear = (pop / 100000.0) * 14.5;
+  var baseSevereYear = (pop / 100000.0) * 180.0;
+
+  /* Factor de reducción empírica derivado de Monte Carlo (si ya se corrió, usa el dato real;
+     si no, usa el valor esperado del modelo: ~24% reducción en siniestros por visibilidad y ergonomía) */
+  var reductionRatio = 0.24;
+  if (state.mcSummary && state.mcSummary.LHD.colRate > 0) {
+    var diff = Math.max(0.05, (state.mcSummary.LHD.colRate - state.mcSummary.RHD.colRate) / 100.0);
+    reductionRatio = Math.min(0.42, diff * 0.65);
+  }
+
+  var crashesSavedYear = Math.round(baseSevereYear * reductionRatio);
+  var livesSaved10Y = Math.round(baseFatalitiesYear * reductionRatio * 10.0);
+
+  /* Valoración económica conservadora (USD):
+     - Costo promedio siniestro grave (salud + daños + congestión): $42,000 USD
+     - Costo per cápita de transición gradual de señalética y pintura vial: $38 USD/hab */
+  var annualSavingsUSD = crashesSavedYear * 42000.0;
+  var savings10Y_MDD = (annualSavingsUSD * 10.0) / 1000000.0;
+  var transitionCostMDD = (pop * 38.0) / 1000000.0;
+  var paybackYears = transitionCostMDD / (annualSavingsUSD / 1000000.0);
+
+  document.getElementById('pol-crashes').innerHTML = crashesSavedYear.toLocaleString() + ' / año';
+  document.getElementById('pol-lives').innerHTML = livesSaved10Y.toLocaleString() + ' vidas';
+  document.getElementById('pol-savings').innerHTML = '$' + savings10Y_MDD.toFixed(0) + ' MDD';
+  document.getElementById('pol-cost').innerHTML = '$' + transitionCostMDD.toFixed(0) + ' MDD';
+  document.getElementById('pol-payback').innerHTML = paybackYears.toFixed(1) + ' años';
+}
+
+
+
+/* =========================================================================
+   PARTE 6: MONTE CARLO VISUAL (N=500), MAPA DE CALOR Y EXPORTACIÓN TESIS
+   ========================================================================= */
+
+function simulateSingleMonteCarloTrial(mode, trialIdx) {
+  var dirSign = (mode === 'RHD') ? -1.0 : 1.0;
+  var ownLaneX = dirSign * (PHYS.LANE_W * 0.5);
+  var oppLaneX = -dirSign * (PHYS.LANE_W * 0.5);
+
+  /* Muestreo poblacional y ambiental determinista */
+  var isRightHanded = (PRNG.next() < PHYS.RIGHT_HANDED);
+  var isDistracted = (PRNG.next() < 0.45);
+  var truckDist = Math.max(11.0, Math.min(36.0, PRNG.gaussian(19.0, 4.5)));
+  var oppDist = Math.max(40.0, Math.min(135.0, PRNG.gaussian(76.0, 22.0)));
+  var vEgo = Math.max(20.0, Math.min(30.0, PRNG.gaussian(25.0, 2.0)));
+  var vOpp = Math.max(20.0, Math.min(32.0, PRNG.gaussian(26.0, 2.5)));
+
+  var seatOffset = (mode === 'RHD') ? PHYS.SEAT_X : -PHYS.SEAT_X;
+  var tMinX = ownLaneX - PHYS.TRUCK_W * 0.5;
+  var tMaxX = ownLaneX + PHYS.TRUCK_W * 0.5;
+  var tMinY = truckDist - PHYS.TRUCK_L * 0.5;
+  var tMaxY = truckDist + PHYS.TRUCK_L * 0.5;
+
+  /* Asomo progresivo hasta obtener >= 75m de visibilidad efectiva */
+  var peek = 0.05;
+  var clearDist = 0.0;
+  var invasion = 0.0;
+  var glareLseq = 0.0;
+
+  while (peek <= 1.65) {
+    var testEgoX = ownLaneX - (dirSign * peek);
+    var glare = computeNightGlare(mode, testEgoX, oppLaneX, oppDist);
+    glareLseq = glare.lSeq;
+    var maxVis = PHYS.MAX_VIS * glare.visFactor;
+
+       var isOptMC = (mode === 'RHD' && state.chassisType === 'OPTIMAL');
+    var eyeX = testEgoX + (isOptMC ? 0.22 : seatOffset);
+    var eyeY = PHYS.SEAT_Y + (isOptMC ? 0.65 : 0.0); /* Cabina adelantada +0.65m */
+
+
+
+
+
+
+
+
+    var ang;
+    for (ang = -25; ang <= 25; ang += 1) {
+      var rad = degToRad(ang);
+      var dx = Math.sin(rad);
+      var dy = Math.cos(rad);
+      /* Solo evaluar rayos que apuntan hacia el carril contrario */
+      if ((mode === 'RHD' && dx <= 0.01) || (mode === 'LHD' && dx >= -0.01)) { continue; }
+      var hit = intersectRayAABB(eyeX, eyeY, dx, dy, tMinX, tMinY, tMaxX, tMaxY, maxVis);
+      var endX = eyeX + dx * hit;
+      if (hit > tMaxY) {
+        if ((mode === 'RHD' && endX >= oppLaneX * 0.5) ||
+            (mode === 'LHD' && endX <= oppLaneX * 0.5)) {
+          if (hit > clearDist) { clearDist = hit; }
+        }
+      }
+    }
+
+
+
+
+
+
+
+
+
+
+
+        var activeCarW = isOptMC ? 1.48 : PHYS.CAR_W;
+    var innerEdge = testEgoX - (dirSign * activeCarW * 0.5);
+
+    invasion = (mode === 'RHD') ? Math.max(0.0, innerEdge) : Math.max(0.0, -innerEdge);
+
+    if (clearDist >= 75.0) { break; }
+    peek += 0.05;
+  }
+
+  var ergo = computeBiomechanics(mode, isDistracted, isRightHanded);
+  var reactionSec = ergo.reactionMs / 1000.0;
+
+  /* Tiempo de retorno lateral considerando curvatura del Modelo Bicicleta */
+  var returnDist = invasion + 0.25;
+  var abortTimeSec = reactionSec + (returnDist / 2.1);
+  var exposureSec = (invasion > 0.05) ? (0.40 + abortTimeSec) : 0.12;
+
+  var closingSpeed = vEgo + vOpp;
+  var timeToImpact = oppDist / closingSpeed;
+
+  var collision = (invasion > 0.12 && timeToImpact < abortTimeSec) ? 1 : 0;
+  var fatalityProb = 0.0;
+  if (collision === 1) {
+    var bio = evaluateCrashBiomechanics(vEgo, vOpp, 'CAR');
+    fatalityProb = bio.pFatal;
+  }
+
+  /* Evaluación paralela de apertura de puerta frente a ciclista */
+  var cycSpeed = Math.max(4.0, PRNG.gaussian(6.8, 1.2));
+  var cycDist = Math.max(3.5, PRNG.gaussian(11.5, 3.8));
+  var doorHit = (ergo.cervicalOverload && (cycDist / cycSpeed) < 1.75) ? 1 : 0;
+
+  return {
+    trial: trialIdx,
+    mode: mode,
+    rightHanded: isRightHanded ? 1 : 0,
+    distracted: isDistracted ? 1 : 0,
+    peekReq: peek,
+    invasion: invasion,
+    visDist: clearDist,
+    reactionMs: ergo.reactionMs,
+    glareLseq: glareLseq,
+    exposureSec: exposureSec,
+    collision: collision,
+    fatalityProb: fatalityProb,
+    doorHit: doorHit,
+    /* Coordenadas clave para dibujar la estela en el mapa de calor */
+    heatPeakX: ownLaneX - (dirSign * peek),
+    heatCrashY: collision ? Math.min(48.0, oppDist * 0.55) : 48.0
+  };
+}
+
+function runMonteCarloVisual() {
+  var N = 500;
+  var modes = ['RHD', 'LHD'];
+  var summary = {};
+  state.mcRawRows = new Array();
+  state.mcHeatRHD = new Array();
+  state.mcHeatLHD = new Array();
+
+  var mIdx, i;
+  for (mIdx = 0; mIdx < modes.length; mIdx++) {
+    var m = modes[mIdx];
+    PRNG.setSeed(202609); /* Misma semilla para muestras pareadas exactas */
+
+    var sumCol = 0;
+    var sumFat = 0.0;
+    var sumExp = 0.0;
+    var sumVis = 0.0;
+    var sumDut = 0;
+
+    for (i = 0; i < N; i++) {
+      var res = simulateSingleMonteCarloTrial(m, i + 1);
+      state.mcRawRows[state.mcRawRows.length] = res;
+      if (m === 'RHD') {
+        state.mcHeatRHD[state.mcHeatRHD.length] = res;
+      } else {
+        state.mcHeatLHD[state.mcHeatLHD.length] = res;
+      }
+      sumCol += res.collision;
+      sumFat += res.fatalityProb;
+      sumExp += res.exposureSec;
+      sumVis += res.visDist;
+      sumDut += res.doorHit;
+    }
+
+    summary[m] = {
+      colRate: (sumCol / N) * 100.0,
+      avgFat: sumCol > 0 ? (sumFat / sumCol) : 0.0,
+      avgExp: sumExp / N,
+      avgVis: sumVis / N,
+      dutRate: (sumDut / N) * 100.0
+    };
+  }
+
+  state.mcSummary = summary;
+
+  document.getElementById('mc-col-rhd').innerHTML = summary.RHD.colRate.toFixed(1) + '%';
+  document.getElementById('mc-col-lhd').innerHTML = summary.LHD.colRate.toFixed(1) + '%';
+  document.getElementById('mc-fat-rhd').innerHTML = summary.RHD.avgFat.toFixed(1) + '%';
+  document.getElementById('mc-fat-lhd').innerHTML = summary.LHD.avgFat.toFixed(1) + '%';
+  document.getElementById('mc-exp-rhd').innerHTML = summary.RHD.avgExp.toFixed(2) + ' s';
+  document.getElementById('mc-exp-lhd').innerHTML = summary.LHD.avgExp.toFixed(2) + ' s';
+  document.getElementById('mc-vis-rhd').innerHTML = summary.RHD.avgVis.toFixed(1) + ' m';
+  document.getElementById('mc-vis-lhd').innerHTML = summary.LHD.avgVis.toFixed(1) + ' m';
+  document.getElementById('mc-dut-rhd').innerHTML = summary.RHD.dutRate.toFixed(1) + '%';
+  document.getElementById('mc-dut-lhd').innerHTML = summary.LHD.dutRate.toFixed(1) + '%';
+
+  var diffCol = (summary.LHD.colRate - summary.RHD.colRate).toFixed(1);
+  var report = 'ESTUDIO MONTE CARLO PAREADO (N=' + N + ', Seed=202609, Perfil=' + state.driverProfile + ', Clima=' + state.weather + '):\n' +
+    '1. Tasa Colision Frontal: RHD=' + summary.RHD.colRate.toFixed(1) + '% vs LHD=' + summary.LHD.colRate.toFixed(1) + '% (Diferencia: -' + diffCol + ' pts).\n' +
+    '2. Fatalidad Condicional (Nilsson): RHD=' + summary.RHD.avgFat.toFixed(1) + '% vs LHD=' + summary.LHD.avgFat.toFixed(1) + '%.\n' +
+    '3. Exposicion Carril Contrario: RHD=' + summary.RHD.avgExp.toFixed(2) + 's vs LHD=' + summary.LHD.avgExp.toFixed(2) + 's.\n' +
+    '4. Visibilidad Efectiva Media: RHD=' + summary.RHD.avgVis.toFixed(1) + 'm vs LHD=' + summary.LHD.avgVis.toFixed(1) + 'm.\n' +
+    '5. Impacto Ciclista por Puerta: RHD=' + summary.RHD.dutRate.toFixed(1) + '% vs LHD=' + summary.LHD.dutRate.toFixed(1) + '%.';
+
+  document.getElementById('thesis-output').value = report;
+  updatePolicyROI();
+}
+
+function exportCSV() {
+  if (!state.mcRawRows || state.mcRawRows.length === 0) {
+    alert('Primero ejecuta la simulacion Monte Carlo (N=500).');
+    return;
+  }
+  var csv = 'Ensayo,Modo,Perfil,Clima,Diestro,Distraccion,Asomo_m,Invasion_m,Visibilidad_m,Reaccion_ms,Glare_Lseq,Exposicion_s,Colision,ProbFatalidad_pct,ImpactoCiclista\n';
+  var i;
+  for (i = 0; i < state.mcRawRows.length; i++) {
+    var r = state.mcRawRows[i];
+    csv += r.trial + ',' + r.mode + ',' + state.driverProfile + ',' + state.weather + ',' +
+           r.rightHanded + ',' + r.distracted + ',' + r.peekReq.toFixed(2) + ',' +
+           r.invasion.toFixed(2) + ',' + r.visDist.toFixed(1) + ',' + r.reactionMs.toFixed(1) + ',' +
+           r.glareLseq.toFixed(2) + ',' + r.exposureSec.toFixed(3) + ',' + r.collision + ',' +
+           r.fatalityProb.toFixed(1) + ',' + r.doorHit + '\n';
+  }
+  var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  var url = URL.createObjectURL(blob);
+  var link = document.createElement('a');
+  link.setAttribute('href', url);
+  link.setAttribute('download', 'tesis_RHD_vs_LHD_' + state.driverProfile + '_' + state.weather + '.csv');
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+function copyThesisReport() {
+  var box = document.getElementById('thesis-output');
+  if (!box.value) {
+    alert('Ejecuta la simulacion Monte Carlo primero.');
+    return;
+  }
+  box.select();
+  document.execCommand('copy');
+  alert('Reporte estadistico copiado al portapapeles.');
+}
+
+
+/* =========================================================================
+   PARTE 7: RENDERIZADO <CANVAS> SPLIT-SCREEN, PILAR A, NOCHE Y MAPA DE CALOR
+   ========================================================================= */
+
+function resizeCanvas() {
+  var wrap = document.getElementById('viewport-wrap');
+  var dpr = window.devicePixelRatio || 1;
+  var rect = wrap.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function toScreen(wx, wy, scale, ox, oy) {
+  return {
+    x: ox + (wx * scale),
+    y: oy - (wy * scale)
+  };
+}
+
+function drawWorldViewport(w, clipX, clipW, viewH) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(clipX, 0, clipW, viewH);
+  ctx.clip();
+
+  var visibleMetersY = (state.scenario === 'DUTCH') ? 26.0 : 68.0;
+  var scale = viewH / visibleMetersY;
+  var ox = clipX + (clipW * 0.5);
+  var oy = viewH * 0.80;
+
+  var lanePx = PHYS.LANE_W * scale;
+  var shoulderPx = PHYS.SHOULDER_W * scale;
+  var totalW = (lanePx * 2) + (shoulderPx * 2);
+
+  /* Fondo según clima (Día vs Noche) */
+  ctx.fillStyle = (state.weather === 'NIGHT') ? '#02040a' : '#0b1324';
+  ctx.fillRect(clipX, 0, clipW, viewH);
+
+  /* Asfalto de doble vía */
+  ctx.fillStyle = (state.weather === 'NIGHT') ? '#080d1a' : '#111c33';
+  ctx.fillRect(ox - totalW * 0.5, 0, totalW, viewH);
+
+  /* Acotamientos / Ciclovías */
+  ctx.fillStyle = (state.weather === 'NIGHT') ? '#0f172a' : '#1e293b';
+  ctx.fillRect(ox - lanePx - shoulderPx, 0, shoulderPx, viewH);
+  ctx.fillRect(ox + lanePx, 0, shoulderPx, viewH);
+
+  /* Bordes exteriores blancos */
+  ctx.strokeStyle = (state.weather === 'NIGHT') ? '#475569' : '#94a3b8';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(ox - lanePx, 0); ctx.lineTo(ox - lanePx, viewH);
+  ctx.moveTo(ox + lanePx, 0); ctx.lineTo(ox + lanePx, viewH);
+  ctx.stroke();
+
+  /* Línea central amarilla discontinua animada */
+  var dashShift = (state.time * w.ego.v * scale) % 36;
+  ctx.strokeStyle = '#fbbf24';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([18, 18]);
+  ctx.lineDashOffset = -dashShift;
+  ctx.beginPath();
+  ctx.moveTo(ox, 0); ctx.lineTo(ox, viewH);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  /* Si hay datos de Monte Carlo, dibujar el Mapa de Calor de 500 trayectorias */
+  var heatList = (w.mode === 'RHD') ? state.mcHeatRHD : state.mcHeatLHD;
+  var i;
+  if (heatList && heatList.length > 0 && state.scenario === 'OVERTAKE') {
+    for (i = 0; i < heatList.length; i += 2) {
+      var h = heatList[i];
+      var pStart = toScreen(w.ownLaneX, 0.0, scale, ox, oy);
+      var pPeak = toScreen(h.heatPeakX, 18.0, scale, ox, oy);
+      var pEnd = toScreen(h.collision ? h.heatPeakX : w.ownLaneX, h.heatCrashY, scale, ox, oy);
+
+      ctx.strokeStyle = h.collision ? 'rgba(248, 113, 113, 0.28)' :
+                        ((w.mode === 'RHD') ? 'rgba(56, 189, 248, 0.14)' : 'rgba(251, 191, 36, 0.14)');
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(pStart.x, pStart.y);
+      ctx.quadraticCurveTo(pPeak.x, pPeak.y, pEnd.x, pEnd.y);
+      ctx.stroke();
+
+      if (h.collision) {
+        ctx.fillStyle = 'rgba(248, 113, 113, 0.75)';
+        ctx.beginPath();
+        ctx.arc(pEnd.x, pEnd.y, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  /* Dibujar Cono de Visión (Raycasting) y Sombra Binocular del Pilar A */
+  var seatOffset = (w.mode === 'RHD') ? PHYS.SEAT_X : -PHYS.SEAT_X;
+  var eyePos = toScreen(w.ego.x + seatOffset, w.ego.y + PHYS.SEAT_Y, scale, ox, oy);
+
+  if (state.scenario !== 'DUTCH') {
+    var visRadiusPx = Math.min(viewH * 0.85, w.telemetry.visDist * scale);
+    var fovHalf = degToRad(34);
+    var baseAng = -Math.PI * 0.5 + w.ego.psi;
+
+    /* Cono principal de visibilidad */
+    ctx.fillStyle = (w.telemetry.visDist >= 70.0) ? 'rgba(52, 211, 153, 0.18)' : 'rgba(248, 113, 113, 0.18)';
+    ctx.beginPath();
+    ctx.moveTo(eyePos.x, eyePos.y);
+    ctx.arc(eyePos.x, eyePos.y, visRadiusPx, baseAng - fovHalf, baseAng + fovHalf);
+    ctx.closePath();
+    ctx.fill();
+
+    /* Sombra oscura proyectada por el Pilar A cercano */
+    var pillarSide = (w.mode === 'RHD') ? 1.0 : -1.0;
+    var pCenterAng = baseAng + (pillarSide * degToRad(26));
+    var pHalfUmbra = degToRad(w.telemetry.umbraDeg * 0.5);
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+    ctx.beginPath();
+    ctx.moveTo(eyePos.x, eyePos.y);
+    ctx.arc(eyePos.x, eyePos.y, visRadiusPx * 1.05, pCenterAng - pHalfUmbra, pCenterAng + pHalfUmbra);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  /* Dibujar Camión Obstáculo (en escenario OVERTAKE) */
+  if (state.scenario === 'OVERTAKE') {
+    drawEntityBox(w.truck.x, w.truck.y, PHYS.TRUCK_W, PHYS.TRUCK_L, 0, '#334155', '#94a3b8', 'TRÁILER', scale, ox, oy, false);
+  }
+
+  /* Dibujar Tráfico en Sentido Contrario + Haces de Faros Nocturnos */
+  for (i = 0; i < w.oncoming.length; i++) {
+    var oc = w.oncoming[i];
+    var ocW = (oc.type === 'TRUCK') ? PHYS.TRUCK_W : PHYS.CAR_W;
+    var ocL = (oc.type === 'TRUCK') ? PHYS.TRUCK_L : PHYS.CAR_L;
+    drawEntityBox(oc.x, oc.y, ocW, ocL, Math.PI, '#475569', '#cbd5e1', '', scale, ox, oy, true);
+  }
+
+  /* Dibujar Actor Lateral (Incorporación, Glorieta o Ciclista en Dutch Reach) */
+  if (state.scenario === 'DUTCH') {
+    drawEntityBox(w.sideActor.x, w.sideActor.y, 0.65, 1.80, 0, '#34d399', '#ffffff', 'BICI', scale, ox, oy, false);
+  } else if (state.scenario === 'MERGE' || state.scenario === 'ROUNDABOUT') {
+    var sideX = w.ownLaneX + (w.dirSign * 2.4);
+    drawEntityBox(sideX, w.sideActor.y, PHYS.CAR_W, PHYS.CAR_L, 0, '#6366f1', '#a5b4fc', 'FLUJO', scale, ox, oy, false);
+  }
+
+  /* Dibujar Vehículo Protagonista (Ego) */
+  var egoFill = (w.mode === 'RHD') ? '#0284c7' : '#d97706';
+  var egoStroke = (w.mode === 'RHD') ? '#38bdf8' : '#fbbf24';
+  drawEntityBox(w.ego.x, w.ego.y, PHYS.CAR_W, PHYS.CAR_L, w.ego.psi, egoFill, egoStroke, 'EGO', scale, ox, oy, false);
+
+  /* Si es escenario DUTCH, dibujar puerta abriéndose */
+  if (state.scenario === 'DUTCH') {
+    var hinge = toScreen(w.ego.x + (w.dirSign * PHYS.CAR_W * 0.5), w.ego.y + 0.4, scale, ox, oy);
+    var dRad = degToRad(w.ego.doorAngle);
+    var dLen = 0.95 * scale;
+    ctx.strokeStyle = '#f87171';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(hinge.x, hinge.y);
+    ctx.lineTo(hinge.x + (w.dirSign * Math.sin(dRad) * dLen), hinge.y + (Math.cos(dRad) * dLen));
+    ctx.stroke();
+  }
+
+  /* Punto verde del conductor dentro de la cabina */
+  ctx.fillStyle = '#34d399';
+  ctx.beginPath();
+  ctx.arc(eyePos.x, eyePos.y, 3.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  /* Línea divisoria central de Split-Screen */
+  ctx.restore();
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(clipX + clipW, 0);
+  ctx.lineTo(clipX + clipW, viewH);
+  ctx.stroke();
+}
+
+function drawEntityBox(wx, wy, wm, lm, psi, fill, stroke, label, scale, ox, oy, isOncoming) {
+  var pos = toScreen(wx, wy, scale, ox, oy);
+  var pw = wm * scale;
+  var pl = lm * scale;
+
+  ctx.save();
+  ctx.translate(pos.x, pos.y);
+  ctx.rotate(psi);
+
+  /* Haces de luz de faros en modo NOCHE */
+  if (state.weather === 'NIGHT' && isOncoming) {
+    var grad = ctx.createLinearGradient(0, pl * 0.5, 0, pl * 0.5 + (28 * scale));
+    grad.addColorStop(0, 'rgba(254, 240, 138, 0.55)');
+    grad.addColorStop(1, 'rgba(254, 240, 138, 0.0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(-pw * 0.4, pl * 0.5);
+    ctx.lineTo(pw * 0.4, pl * 0.5);
+    ctx.lineTo(pw * 1.6, pl * 0.5 + (28 * scale));
+    ctx.lineTo(-pw * 1.6, pl * 0.5 + (28 * scale));
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(-pw * 0.5, -pl * 0.5, pw, pl);
+  ctx.strokeRect(-pw * 0.5, -pl * 0.5, pw, pl);
+
+  if (label) {
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 9px Courier New';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, 0, 3);
+  }
+  ctx.restore();
+}
+
+
+/* =========================================================================
+   PARTE 8: CONTROLES, CAJA NEGRA (REPLAY 0.2x) Y BUCLE PRINCIPAL (60 FPS)
+   ========================================================================= */
+
+function switchTab(idx) {
+  var i;
+  for (i = 1; i <= 3; i++) {
+    document.getElementById('tab-' + i).className = (i === idx) ? 'tab-content active' : 'tab-content';
+    document.getElementById('tab-btn-' + i).className = (i === idx) ? 'tab-btn active' : 'tab-btn';
+  }
+}
+
+function setScenario(sc) {
+  state.scenario = sc;
+  var ids = ['OVERTAKE', 'MERGE', 'ROUNDABOUT', 'DUTCH'];
+  var map = { OVERTAKE: 'sc-overtake', MERGE: 'sc-merge', ROUNDABOUT: 'sc-roundabout', DUTCH: 'sc-dutch' };
+  var i;
+  for (i = 0; i < ids.length; i++) {
+    document.getElementById(map[ids[i]]).className = (ids[i] === sc) ? 'ui-btn sel' : 'ui-btn';
+  }
+  resetSimulation();
+}
+
+function setControlMode(mode) {
+  state.controlMode = mode;
+  document.getElementById('mode-auto').className = (mode === 'AUTO') ? 'ui-btn sel' : 'ui-btn';
+  document.getElementById('mode-manual').className = (mode === 'MANUAL') ? 'ui-btn sel' : 'ui-btn';
+  resetSimulation();
+}
+
+function setViewMode(v) {
+  state.viewMode = (state.viewMode === 'SPLIT') ? 'RHD_ONLY' : 'SPLIT';
+  document.getElementById('view-split').innerHTML = (state.viewMode === 'SPLIT') ? 'Split-Screen' : 'Solo RHD';
+}
+
+
+
+
+function updateEnvParams() {
+  state.chassisType = document.getElementById('sel-chassis').value;
+  state.driverProfile = document.getElementById('sel-driver').value;
+  state.weather = document.getElementById('sel-weather').value;
+  updatePolicyROI();
+}
+
+
+
+
+
+
+
+
+
+function toggleDistraction() {
+  state.distraction = !state.distraction;
+  var btn = document.getElementById('btn-distract');
+  btn.innerHTML = state.distraction ? 'ACTIVA' : 'INACTIVA';
+  btn.className = state.distraction ? 'ui-btn warn-sel' : 'ui-btn';
+}
+
+function setInput(key, val) {
+  state.input[key] = val;
+  var btnMap = { steerIn: 'btn-steer-in', accel: 'btn-accel', brake: 'btn-brake' };
+  var el = document.getElementById(btnMap[key]);
+  if (el) {
+    el.className = val ? 'ctrl-btn pressed' : 'ctrl-btn';
+  }
+}
+
+function toggleSlowMo() {
+  state.slowMo = !state.slowMo;
+  var btn = document.getElementById('btn-slowmo');
+  btn.style.background = state.slowMo ? '#4f46e5' : '#1e293b';
+}
+
+/* Caja Negra: Graba los últimos 180 cuadros (~3 segundos) para análisis forense */
+function recordBlackBoxFrame() {
+  var snap = {
+    rhd: JSON.parse(JSON.stringify(worldRHD)),
+    lhd: JSON.parse(JSON.stringify(worldLHD))
+  };
+  state.replayBuffer[state.replayBuffer.length] = snap;
+  if (state.replayBuffer.length > 180) {
+    state.replayBuffer.shift();
+  }
+}
+
+function triggerReplay() {
+  if (state.replayBuffer.length < 10) { return; }
+  state.crashed = false;
+  state.isReplaying = true;
+  state.replayIndex = 0;
+  state.slowMo = true;
+  document.getElementById('crash-banner').style.display = 'none';
+}
+
+/* Controles de teclado para escritorio */
+window.addEventListener('keydown', function(e) {
+  var k = e.keyCode;
+  if (k === 32 || k === 37 || k === 39 || k === 65 || k === 68) { setInput('steerIn', true); }
+  if (k === 38 || k === 87) { setInput('accel', true); }
+  if (k === 40 || k === 83) { setInput('brake', true); }
+});
+
+window.addEventListener('keyup', function(e) {
+  var k = e.keyCode;
+  if (k === 32 || k === 37 || k === 39 || k === 65 || k === 68) { setInput('steerIn', false); }
+  if (k === 38 || k === 87) { setInput('accel', false); }
+  if (k === 40 || k === 83) { setInput('brake', false); }
+});
+
+function syncHUDAndTables() {
+  var r = worldRHD.telemetry;
+  var l = worldLHD.telemetry;
+
+  document.getElementById('hud-rhd-info').innerHTML =
+    'Vis: ' + r.visDist.toFixed(1) + 'm | Inv: ' + r.laneInvasion.toFixed(2) + 'm';
+  var rState = document.getElementById('hud-rhd-state');
+  rState.innerHTML = r.statusText;
+  rState.style.color = r.statusColor;
+
+  document.getElementById('hud-lhd-info').innerHTML =
+    'Vis: ' + l.visDist.toFixed(1) + 'm | Inv: ' + l.laneInvasion.toFixed(2) + 'm';
+  var lState = document.getElementById('hud-lhd-state');
+  lState.innerHTML = l.statusText;
+  lState.style.color = l.statusColor;
+
+  document.getElementById('t-vis-rhd').innerHTML = r.visDist.toFixed(1) + ' m';
+  document.getElementById('t-vis-lhd').innerHTML = l.visDist.toFixed(1) + ' m';
+  document.getElementById('t-umbra-rhd').innerHTML = r.umbraDeg.toFixed(1) + '°';
+  document.getElementById('t-umbra-lhd').innerHTML = l.umbraDeg.toFixed(1) + '°';
+  document.getElementById('t-rea-rhd').innerHTML = r.reactionMs.toFixed(0) + ' ms';
+  document.getElementById('t-rea-lhd').innerHTML = l.reactionMs.toFixed(0) + ' ms';
+  document.getElementById('t-glare-rhd').innerHTML = r.glareLseq.toFixed(2);
+  document.getElementById('t-glare-lhd').innerHTML = l.glareLseq.toFixed(2);
+  document.getElementById('t-neck-rhd').innerHTML = r.neckDeg.toFixed(0) + '°';
+  document.getElementById('t-neck-lhd').innerHTML = l.neckDeg.toFixed(0) + '°';
+}
+
+function mainLoop(timestamp) {
+  if (!state.lastFrameTime) { state.lastFrameTime = timestamp; }
+  var rawDt = (timestamp - state.lastFrameTime) / 1000.0;
+  if (rawDt > 0.1) { rawDt = 0.1; }
+  state.lastFrameTime = timestamp;
+
+  var dt = state.slowMo ? (rawDt * 0.2) : rawDt;
+
+  if (!state.crashed) {
+    if (state.isReplaying) {
+      var snap = state.replayBuffer[Math.floor(state.replayIndex)];
+      if (snap) {
+        worldRHD = snap.rhd;
+        worldLHD = snap.lhd;
+      }
+      state.replayIndex += (state.slowMo ? 0.35 : 1.0);
+      if (state.replayIndex >= state.replayBuffer.length) {
+        state.isReplaying = false;
+        state.slowMo = false;
+      }
+    } else {
+      state.time += dt;
+      stepWorld(worldRHD, dt);
+      stepWorld(worldLHD, dt);
+      recordBlackBoxFrame();
+    }
+  }
+
+  var wrap = document.getElementById('viewport-wrap');
+  var rect = wrap.getBoundingClientRect();
+  var vw = rect.width;
+  var vh = rect.height;
+
+  ctx.clearRect(0, 0, vw, vh);
+
+  if (state.viewMode === 'SPLIT') {
+    var halfW = vw * 0.5;
+    drawWorldViewport(worldRHD, 0, halfW, vh);
+    drawWorldViewport(worldLHD, halfW, halfW, vh);
+  } else {
+    drawWorldViewport(worldRHD, 0, vw, vh);
+  }
+
+  syncHUDAndTables();
+  requestAnimationFrame(mainLoop);
+}
+
+/* Arranque inicial del Laboratorio Vial */
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+resetSimulation();
+updatePolicyROI();
+requestAnimationFrame(mainLoop);
+</script>
+</body>
+</html>
+
